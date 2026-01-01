@@ -1,9 +1,12 @@
 import React from 'react';
 import { useStockData } from '../hooks/useStockData';
 import { StockCard } from './StockCard';
+import { RealEstateCard } from './RealEstateCard';
+import { useRealEstateData } from '../hooks/useRealEstateData';
 
 export function Dashboard() {
     const { stocks } = useStockData();
+    const { listings: realEstateListings } = useRealEstateData();
 
     const usStocks = stocks.filter(s => s.category === 'US');
     const krStocks = stocks.filter(s => s.category === 'KR');
@@ -68,6 +71,28 @@ export function Dashboard() {
                 }}>
                     {krStocks.map(stock => (
                         <StockCard key={stock.symbol} stock={stock} />
+                    ))}
+                </div>
+            </section>
+
+            {/* Real Estate Section */}
+            <section>
+                <h2 style={{
+                    color: 'var(--text-primary)',
+                    fontSize: '1.5rem',
+                    marginBottom: '1.5rem',
+                    borderLeft: '4px solid #ffd700',
+                    paddingLeft: '1rem'
+                }}>
+                    Real Estate Watchlist
+                </h2>
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                    gap: '1.5rem'
+                }}>
+                    {realEstateListings.map(listing => (
+                        <RealEstateCard key={listing.id} listing={listing} />
                     ))}
                 </div>
             </section>

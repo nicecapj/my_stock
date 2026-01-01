@@ -1,0 +1,1 @@
+pm2 start "serve -s dist -l 3000" --name my-stock-app
