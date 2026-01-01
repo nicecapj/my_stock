@@ -2,10 +2,19 @@ import express from 'express';
 import puppeteer from 'puppeteer';
 import cors from 'cors';
 
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const app = express();
 const PORT = 3000;
 
 app.use(cors());
+
+// Serve static files from the React build directory
+app.use(express.static(path.join(__dirname, 'dist')));
 
 // Cache to store the scraped data safely
 let cachedData = null;
@@ -116,6 +125,11 @@ app.get('/api/real-estate', async (req, res) => {
             await browser.close();
         }
     }
+});
+
+// All other GET requests not handled before will return the React app
+app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
 
 app.listen(PORT, () => {

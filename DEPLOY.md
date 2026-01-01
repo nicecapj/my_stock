@@ -1,41 +1,56 @@
-# Deployment Guide
+# Deployment Guide (Google Cloud / VM)
 
-Follow these steps to deploy your stock dashboard to GitHub Pages.
+Since we added a real backend (Node.js + Puppeteer) to crawl real-estate data, this application is no longer just a static site. It must be run as a Node.js server.
 
-## Prerequisites
-- You must have a GitHub account.
-- You must have `git` installed.
+**GitHub Pages will no longer work** for the real-estate features because it cannot run the backend crawler.
 
-## Steps
+## Deployment Steps on Google Cloud (Ubuntu/Debian)
 
-1.  **Initialize Git (Done for you)**
-    I have already initialized git and committed the files locally.
+### 1. Update Code
+Pull the latest code from the repository:
+```bash
+git pull origin main
+```
 
-2.  **Create a Repository on GitHub**
-    - Go to [GitHub.com](https://github.com) and create a new repository.
-    - Name it `ai_project`.
+### 2. Install Dependencies
+Install Node.js packages. This is critical for Puppeteer.
+```bash
+npm install
+```
 
-3.  **Link and Push**
-    - Run the following commands in your terminal:
-    ```bash
-    git remote add origin https://github.com/nicecapj/ai_project.git
-    git branch -M main
-    git push -u origin main
-    ```
+### 3. Build Frontend
+Build the React application. This creates the `dist` folder which the backend will serve.
+```bash
+npm run build
+```
 
-4.  **Deploy**
-    - Run the deployment script:
-    ```bash
-    npm run deploy
-    ```
-    - This command will build your project and push it to a `gh-pages` branch.
+### 4. Install System Dependencies (Linux Only)
+Puppeteer (Chrome) runs on the server and requires specific system libraries to work on Linux. Run the helper script:
+```bash
+chmod +x install_puppeteer_deps.sh
+./install_puppeteer_deps.sh
+```
+*Note: You may need to use `sudo` if prompted.*
 
-5.  **Enable GitHub Pages**
-    - Go to your repository settings on GitHub.
-    - Navigate to **Pages**.
-    - Ensure the **Source** is set to `Deploy from a branch`.
-    - Select `gh-pages` branch and `/ (root)` folder.
-    - Click **Save**.
+### 5. Run the Application
+Use `server.js` as the entry point. Do NOT use `serve -s dist`.
 
-6.  **View Your Site**
-    - After a few minutes, your site will be live at `https://nicecapj.github.io/ai_project/`.
+**Using PM2 (Recommended):**
+First, delete any old process if exists:
+```bash
+pm2 delete app
+```
+
+Start the new server:
+```bash
+pm2 start server.js --name app
+```
+
+### 6. Verify
+Check logs to ensure the server started and Puppeteer launched correctly:
+```bash
+pm2 logs app
+```
+
+The server runs on port 3000 by default. Ensure your Google Cloud Firewall allows traffic on this port (or sets up a reverse proxy like Nginx).
+
