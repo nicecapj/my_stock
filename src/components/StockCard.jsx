@@ -4,7 +4,8 @@ import { StockChart } from './StockChart';
 export function StockCard({ stock }) {
     const [range, setRange] = useState('1W');
     const isPositive = stock.change >= 0;
-    const changeColor = isPositive ? 'var(--accent-green)' : 'var(--accent-red)';
+    // Use hex codes directly to avoid issues with SVG IDs in charts
+    const changeColor = isPositive ? '#00e676' : '#ff1744';
     const changeSign = isPositive ? '+' : '';
 
     const chartData = stock.history ? stock.history[range] : [];
