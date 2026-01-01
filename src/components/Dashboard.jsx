@@ -1,12 +1,26 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useStockData } from '../hooks/useStockData';
 import { StockCard } from './StockCard';
 import { RealEstateCard } from './RealEstateCard';
 import { useRealEstateData } from '../hooks/useRealEstateData';
+import { useExchangeRate } from '../hooks/useExchangeRate';
+import { ExchangeRateChart } from './ExchangeRateChart';
 
 export function Dashboard() {
     const { stocks } = useStockData();
     const { listings: realEstateListings } = useRealEstateData();
+
+    const timeRanges = [
+        { label: '1주', days: 7 },
+        { label: '1달', days: 30 },
+        { label: '1년', days: 365 },
+        { label: '5년', days: 1825 }
+    ];
+
+    // Default to 1 month
+    const [selectedRange, setSelectedRange] = useState(timeRanges[1]);
+
+    const { rate, history } = useExchangeRate(selectedRange.days);
 
     const usStocks = stocks.filter(s => s.category === 'US');
     const krStocks = stocks.filter(s => s.category === 'KR');
@@ -24,11 +38,46 @@ export function Dashboard() {
                     marginBottom: '0.5rem',
                     letterSpacing: '-0.03em'
                 }}>
-                    My Portfolio
+                    Checked Infomation.
                 </h1>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '1.125rem' }}>
                     Real-time market overview
                 </p>
+                {rate && (
+                    <div style={{ marginTop: '1.5rem', maxWidth: '300px' }}>
+                        <p style={{
+                            color: 'var(--accent-green)',
+                            fontSize: '1.5rem',
+                            fontWeight: '700',
+                        }}>
+                            환율 : {Math.floor(rate)}won/1Dollor
+                        </p>
+
+                        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', marginTop: '0.5rem' }}>
+                            {timeRanges.map(range => (
+                                <button
+                                    key={range.label}
+                                    onClick={() => setSelectedRange(range)}
+                                    style={{
+                                        background: selectedRange.label === range.label ? 'var(--accent-green)' : 'rgba(255, 255, 255, 0.1)',
+                                        color: selectedRange.label === range.label ? '#000' : 'var(--text-secondary)',
+                                        border: 'none',
+                                        borderRadius: '4px',
+                                        padding: '0.25rem 0.5rem',
+                                        fontSize: '0.8rem',
+                                        cursor: 'pointer',
+                                        fontWeight: '600',
+                                        transition: 'all 0.2s'
+                                    }}
+                                >
+                                    {range.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <ExchangeRateChart data={history} color="var(--accent-green)" />
+                    </div>
+                )}
             </header>
 
             {/* US Stocks Section */}
@@ -99,3 +148,4 @@ export function Dashboard() {
         </div>
     );
 }
+
