@@ -8,7 +8,7 @@ import { ExchangeRateChart } from './ExchangeRateChart';
 
 export function Dashboard() {
     const { stocks } = useStockData();
-    const { listings: realEstateListings } = useRealEstateData();
+    const { listings: realEstateListings, error: realEstateError } = useRealEstateData();
 
     const timeRanges = [
         { label: '1주', days: 7 },
@@ -135,15 +135,28 @@ export function Dashboard() {
                 }}>
                     Real Estate Watchlist
                 </h2>
-                <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                    gap: '1.5rem'
-                }}>
-                    {realEstateListings.map(listing => (
-                        <RealEstateCard key={listing.id} listing={listing} />
-                    ))}
-                </div>
+                {realEstateError ? (
+                    <div style={{
+                        padding: '2rem',
+                        textAlign: 'center',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(239, 68, 68, 0.2)',
+                        color: '#ef4444' // Red color for error
+                    }}>
+                        <p style={{ margin: 0, fontWeight: '600' }}>정보를 가져오지 못했습니다</p>
+                    </div>
+                ) : (
+                    <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                        gap: '1.5rem'
+                    }}>
+                        {realEstateListings.map(listing => (
+                            <RealEstateCard key={listing.id} listing={listing} />
+                        ))}
+                    </div>
+                )}
             </section>
         </div>
     );

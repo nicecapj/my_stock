@@ -32,39 +32,45 @@ export function useRealEstateData() {
 
     const fetchData = async () => {
         try {
+            // Attempt to fetch from API
             const response = await fetch(DATA_URL);
             if (!response.ok) {
                 throw new Error('Network response was not ok');
             }
             const scrapedData = await response.json();
 
-            // Map scraper data to app format
             const formattedListings = scrapedData.map((item, index) => {
                 return {
-                    id: index, // Scraper doesn't give ID, so use index
+                    id: index,
                     name: item.name,
                     price: item.price,
                     rawPrice: parsePrice(item.price),
                     type: item.type || '매매',
                     specs: item.specs,
-                    date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' }) // Current date as fetch time
+                    date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' })
                 };
             }).filter(item => item.rawPrice >= 1430000000);
 
             setListings(formattedListings);
             setLoading(false);
         } catch (err) {
-            console.error("Failed to fetch data:", err);
+            console.error("Failed to fetch real estate data:", err);
             setError(err);
+            setListings([]); // Clear listings on error
             setLoading(false);
         }
     };
 
     useEffect(() => {
-        fetchData();
-        const interval = setInterval(fetchData, 10 * 60 * 1000); // 10 minutes
+        fetchData(); // Initial fetch
 
-        return () => clearInterval(interval);
+        // Poll every 10 minutes (600,000 ms)
+        const intervalId = setInterval(() => {
+            console.log("Refreshing real estate data...");
+            fetchData();
+        }, 600000);
+
+        return () => clearInterval(intervalId);
     }, []);
 
     return { listings, loading, error };

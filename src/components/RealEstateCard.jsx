@@ -19,15 +19,27 @@ export function RealEstateCard({ listing }) {
         }}>
             {/* Header: Name and Date */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <h3 style={{
-                    margin: 0,
-                    fontSize: '1.25rem',
-                    fontWeight: '700',
-                    color: 'var(--text-primary)',
-                    lineHeight: '1.4'
-                }}>
-                    {listing.name}
-                </h3>
+                <a
+                    href={listing.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ textDecoration: 'none' }}
+                >
+                    <h3 style={{
+                        margin: 0,
+                        fontSize: '1.25rem',
+                        fontWeight: '700',
+                        color: 'var(--text-primary)',
+                        lineHeight: '1.4',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s'
+                    }}
+                        onMouseEnter={(e) => e.target.style.color = accentColor}
+                        onMouseLeave={(e) => e.target.style.color = 'var(--text-primary)'}
+                    >
+                        {listing.name} 🔗
+                    </h3>
+                </a>
                 <span style={{
                     fontSize: '0.75rem',
                     color: 'var(--text-secondary)',

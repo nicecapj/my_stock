@@ -23,11 +23,11 @@ app.get('/api/real-estate', async (req, res) => {
         return res.json(cachedData);
     }
 
-    console.log('Fetching fresh data from Naver Land...');
+    console.log('Fetching fresh data from Naver Land API via Puppeteer...');
     let browser;
     try {
         browser = await puppeteer.launch({
-            headless: true, // Run in background
+            headless: true,
             args: [
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
@@ -36,54 +36,77 @@ app.get('/api/real-estate', async (req, res) => {
             ]
         });
         const page = await browser.newPage();
-
-        // Set viewport to generic desktop to ensure desktop layout
         await page.setViewport({ width: 1920, height: 1080 });
-
-        // Set User-Agent to mimic a real desktop browser
         await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
 
-        console.log('Navigating to page...');
-        await page.goto(TARGET_URL, { waitUntil: 'networkidle2', timeout: 60000 });
+        let rawData = null;
 
-        console.log('Waiting for selector...');
-        // Wait for the article list to load with longer timeout
-        await page.waitForSelector('.item_list--article', { timeout: 30000 });
-
-        // Scrape the data
-        const articles = await page.evaluate(() => {
-            const items = document.querySelectorAll('.item_list--article .item');
-            const data = [];
-
-            items.forEach(item => {
+        // Set up response interception
+        page.on('response', async response => {
+            const url = response.url();
+            // Look for the API call that returns the article list
+            // API pattern: https://new.land.naver.com/api/articles/complex/114809...
+            if (url.includes('/api/articles/complex/114809') && response.request().method() === 'GET') {
                 try {
-                    const priceElement = item.querySelector('.price_line .price');
-                    const nameElement = item.querySelector('.item_title .text');
-                    const specElement = item.querySelector('.info_area .spec');
-                    const typeElement = item.querySelector('.price_line .type');
-
-                    if (priceElement && nameElement) {
-                        data.push({
-                            price: priceElement.innerText,
-                            name: nameElement.innerText,
-                            specs: specElement ? specElement.innerText : '',
-                            type: typeElement ? typeElement.innerText : '매매', // Default or extracted
-                            rawPriceText: priceElement.innerText
-                        });
+                    const json = await response.json();
+                    if (json.articleList && json.articleList.length > 0) {
+                        console.log(`Captured API response with ${json.articleList.length} items`);
+                        rawData = json.articleList;
                     }
                 } catch (e) {
-                    console.error('Error parsing item', e);
+                    // Ignore JSON parse errors for non-JSON responses
                 }
-            });
-            return data;
+            }
         });
 
-        // Update cache
-        cachedData = articles;
+        console.log('Navigating to content page to trigger (or wait for) API calls...');
+        // We go to the specific complex page. This triggers the API call from the client side.
+        await page.goto(TARGET_URL, { waitUntil: 'networkidle2', timeout: 60000 });
+
+        if (!rawData) {
+            console.warn('API interception failed or timed out. Attempting fallback DOM scraping...');
+            // Fallback scraping if API capture failed
+            rawData = await page.evaluate(() => {
+                const items = Array.from(document.querySelectorAll('.item_link'));
+                return items.map(item => {
+                    const priceNode = item.querySelector('.price');
+                    const titleNode = item.querySelector('.item_title .text');
+                    const specNode = item.querySelector('.spec');
+                    // Try to guess articleNo from some attribute if possible, otherwise null
+                    // Attempt to find articleNo from data attributes or parents
+                    // Note: This is a best-effort fallback
+                    return {
+                        articleName: titleNode ? titleNode.innerText : 'Unknown',
+                        dealOrWarrantPrc: priceNode ? priceNode.innerText : '0',
+                        areaName: specNode ? specNode.innerText : '',
+                        articleNo: null
+                    };
+                });
+            });
+        }
+
+        // Process data to match frontend format
+        const formattedData = (rawData || []).map(item => {
+            // Check if it's from API (has articleNo) or fallback
+            const isApi = !!item.articleNo;
+
+            return {
+                name: item.articleName || item.name || "Unknown",
+                price: item.dealOrWarrantPrc || item.price,
+                type: item.realEstateTypeName || "매매", // '아파트' etc
+                specs: `${item.areaName || ''} ${item.floorInfo || ''} ${item.direction || ''}`.trim(),
+                link: item.articleNo ? `https://new.land.naver.com/articles/${item.articleNo}` : null,
+                // Add raw fields for filtering if needed
+                floor: item.floorInfo,
+                area: item.area1 // m2
+            };
+        });
+
+        cachedData = formattedData;
         lastFetchTime = now;
 
-        console.log(`Successfully scraped ${articles.length} items`);
-        res.json(articles);
+        console.log(`Successfully fetched and processed ${formattedData.length} items.`);
+        res.json(formattedData);
 
     } catch (error) {
         console.error('Scraping failed:', error);
