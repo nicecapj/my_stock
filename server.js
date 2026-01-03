@@ -100,14 +100,15 @@ app.get('/api/real-estate', async (req, res) => {
             const isApi = !!item.articleNo;
 
             return {
-                name: item.articleName || item.name || "Unknown",
+                name: ((item.articleName || item.name || "Unknown") + (item.dongName ? (" " + item.dongName) : "")).trim(),
                 price: item.dealOrWarrantPrc || item.price,
                 type: item.realEstateTypeName || "매매", // '아파트' etc
                 specs: `${item.areaName || ''} ${item.floorInfo || ''} ${item.direction || ''}`.trim(),
                 link: item.articleNo ? `https://new.land.naver.com/articles/${item.articleNo}` : null,
                 // Add raw fields for filtering if needed
                 floor: item.floorInfo,
-                area: item.area1 // m2
+                area: item.area1, // m2
+                dong: item.dongName
             };
         });
 
