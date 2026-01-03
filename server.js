@@ -100,7 +100,7 @@ app.get('/api/real-estate', async (req, res) => {
             const isApi = !!item.articleNo;
 
             return {
-                name: ((item.articleName || item.name || "Unknown") + (item.dongName ? (" " + item.dongName) : "")).trim(),
+                name: ((item.articleName || item.name || "Unknown") + (item.buildingName ? (" " + item.buildingName) : "")).trim(),
                 price: item.dealOrWarrantPrc || item.price,
                 type: item.realEstateTypeName || "매매", // '아파트' etc
                 specs: `${item.areaName || ''} ${item.floorInfo || ''} ${item.direction || ''}`.trim(),
@@ -108,7 +108,7 @@ app.get('/api/real-estate', async (req, res) => {
                 // Add raw fields for filtering if needed
                 floor: item.floorInfo,
                 area: item.area1, // m2
-                dong: item.dongName
+                dong: item.buildingName
             };
         });
 
