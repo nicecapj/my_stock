@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-const DATA_URL = 'data/real_estate.json'; // Relative path
+const DATA_URL = './data/real_estate.json'; // Explicit relative path
 
 export function useRealEstateData() {
     // ...
