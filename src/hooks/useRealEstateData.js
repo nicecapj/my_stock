@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-const DATA_URL = '/data/real_estate.json';
+const DATA_URL = `${import.meta.env.BASE_URL}data/real_estate.json`;
 
 export function useRealEstateData() {
     const [listings, setListings] = useState([]);

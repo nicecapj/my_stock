@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-const DATA_URL = '/data/exchange_rate.json';
+const DATA_URL = `${import.meta.env.BASE_URL}data/exchange_rate.json`;
 
 export function useExchangeRate(days = 30) {
     const [rate, setRate] = useState(null);
