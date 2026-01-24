@@ -47,6 +47,7 @@ export function useRealEstateData() {
                     rawPrice: parsePrice(item.price),
                     type: item.type || '매매',
                     specs: item.specs,
+                    link: item.link,
                     date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' })
                 };
             }).filter(item => item.rawPrice >= 1430000000);
