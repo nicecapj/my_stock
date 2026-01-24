@@ -30,16 +30,6 @@ const COMPLEXES = [
         hogangUrl: 'https://hogangnono.com/apt/1wQda/0?dongId=234271' // 예시 ID, 실제 ID를 찾아 수정해주세요
     },
     {
-        name: '신원매트로빌',
-        naverUrl: 'https://new.land.naver.com/complexes/22069?ms=37.481845,126.951405,17&a=OBYG&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true', // 실제 URL로 변경 필요
-        hogangUrl: 'https://hogangnono.com/apt/1xra2/0' // 실제 URL로 변경 필요
-    },
-    {
-        name: '봉천동 관악중앙하이츠포레',
-        naverUrl: 'https://new.land.naver.com/complexes/140883?ms=37.479659,126.939854,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true', // 실제 URL로 변경 필요
-        hogangUrl: 'https://hogangnono.com/apt/e203c/0' // 실제 URL로 변경 필요
-    },
-    {
         name: '봉천동 서울대입구아이원',
         naverUrl: 'https://new.land.naver.com/complexes/19370?ms=37.478721,126.945536,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true', // 실제 URL로 변경 필요
         hogangUrl: 'https://hogangnono.com/apt/1wwbc/0' // 실제 URL로 변경 필요
