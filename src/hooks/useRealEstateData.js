@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-const DATA_URL = '/api/real-estate';
+const DATA_URL = '/data/real_estate.json';
 
 export function useRealEstateData() {
     const [listings, setListings] = useState([]);
@@ -30,48 +30,41 @@ export function useRealEstateData() {
         }
     };
 
-    const fetchData = async () => {
-        try {
-            // Attempt to fetch from API
-            const response = await fetch(DATA_URL);
-            if (!response.ok) {
-                throw new Error('Network response was not ok');
-            }
-            const scrapedData = await response.json();
-
-            const formattedListings = scrapedData.map((item, index) => {
-                return {
-                    id: index,
-                    name: item.name,
-                    price: item.price,
-                    rawPrice: parsePrice(item.price),
-                    type: item.type || '매매',
-                    specs: item.specs,
-                    link: item.link,
-                    date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' })
-                };
-            }).filter(item => item.rawPrice >= 700000000);
-
-            setListings(formattedListings);
-            setLoading(false);
-        } catch (err) {
-            console.error("Failed to fetch real estate data:", err);
-            setError(err);
-            setListings([]); // Clear listings on error
-            setLoading(false);
-        }
-    };
-
     useEffect(() => {
-        fetchData(); // Initial fetch
+        const fetchData = async () => {
+            try {
+                // Fetch from static JSON file
+                const response = await fetch(DATA_URL);
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                const scrapedData = await response.json();
 
-        // Poll every 10 minutes (600,000 ms)
-        const intervalId = setInterval(() => {
-            console.log("Refreshing real estate data...");
-            fetchData();
-        }, 600000);
+                const formattedListings = scrapedData.map((item, index) => {
+                    return {
+                        id: index,
+                        name: item.name,
+                        price: item.price,
+                        rawPrice: parsePrice(item.price),
+                        type: item.type || '매매',
+                        specs: item.specs,
+                        link: item.link,
+                        // Use a fixed date or the one from file if available, but for now just today
+                        date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' })
+                    };
+                }).filter(item => item.rawPrice >= 1430000000);
 
-        return () => clearInterval(intervalId);
+                setListings(formattedListings);
+                setLoading(false);
+            } catch (err) {
+                console.error("Failed to fetch real estate data:", err);
+                setError(err);
+                setListings([]);
+                setLoading(false);
+            }
+        };
+
+        fetchData();
     }, []);
 
     return { listings, loading, error };
