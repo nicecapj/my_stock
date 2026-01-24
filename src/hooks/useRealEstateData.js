@@ -50,7 +50,7 @@ export function useRealEstateData() {
                     link: item.link,
                     date: new Date().toLocaleDateString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit' })
                 };
-            }).filter(item => item.rawPrice >= 1430000000);
+            }).filter(item => item.rawPrice >= 700000000);
 
             setListings(formattedListings);
             setLoading(false);

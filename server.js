@@ -182,33 +182,44 @@ app.get('/api/real-estate', async (req, res) => {
         const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
         // Process complexes in parallel or sequence. Parallel for performance.
-        const scrapePromises = COMPLEXES.map(async (complex) => {
-            const pageNaver = await browser.newPage();
-            const pageHogang = await browser.newPage();
-            await pageNaver.setUserAgent(ua); await pageNaver.setViewport({ width: 1920, height: 1080 });
-            await pageHogang.setUserAgent(ua); await pageHogang.setViewport({ width: 1920, height: 1080 });
+        // Process complexes sequentially to save memory
+        for (const complex of COMPLEXES) {
+            try {
+                const pageNaver = await browser.newPage();
+                const pageHogang = await browser.newPage();
 
-            const [naverData, hogangData] = await Promise.all([
-                scrapeNaver(pageNaver, complex.naverUrl).catch(e => { console.error(e); return []; }),
-                scrapeHogangnono(pageHogang, complex.hogangUrl, complex.name).catch(e => { console.error(e); return []; })
-            ]);
+                // Set optimized settings
+                await pageNaver.setUserAgent(ua);
+                await pageHogang.setUserAgent(ua);
 
-            await pageNaver.close();
-            await pageHogang.close();
+                // Disable images/css for performance if possible, but some sites need it. Keep simple.
 
-            return [...naverData, ...hogangData];
-        });
+                console.log(`Scraping ${complex.name}...`);
 
-        const results = await Promise.all(scrapePromises);
+                const [naverData, hogangData] = await Promise.all([
+                    scrapeNaver(pageNaver, complex.naverUrl).catch(e => { console.error(`Naver error for ${complex.name}:`, e.message); return []; }),
+                    scrapeHogangnono(pageHogang, complex.hogangUrl, complex.name).catch(e => { console.error(`Hogangnono error for ${complex.name}:`, e.message); return []; })
+                ]);
+
+                await pageNaver.close();
+                await pageHogang.close();
+
+                allResults.push(...naverData, ...hogangData);
+            } catch (err) {
+                console.error(`Error processing ${complex.name}:`, err);
+            }
+        }
+
+        // Removed Promise.all parallel processing
+        const results = []; // Placeholder to minimize code change impact if needed, but we used allResults directly above.
         results.forEach(r => allResults.push(...r));
 
         console.log(`Fetched total items: ${allResults.length}`);
 
         const formattedData = allResults.filter(item => {
-            // Price Filter: 7억(70,000) ~ 10억(100,000)
-            const priceVal = parsePrice(item.price);
-            if (priceVal < 70000 || priceVal > 100000) return false;
-
+            // Filter logic moved to client or adjusted here. 
+            // Currently allowing all items >= 14.3억 (143000) as per user intent, or sending all for client filtering.
+            // Let's send everything so the client controls the view.
             return true;
         });
 
