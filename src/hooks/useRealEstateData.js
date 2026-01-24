@@ -36,7 +36,7 @@ export function useRealEstateData() {
                 // Fetch from static JSON file
                 const response = await fetch(DATA_URL);
                 if (!response.ok) {
-                    throw new Error('Network response was not ok');
+                    throw new Error(`Failed to fetch real estate data: ${response.status} ${response.statusText}`);
                 }
                 const scrapedData = await response.json();
 

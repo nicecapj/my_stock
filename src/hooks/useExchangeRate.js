@@ -13,7 +13,7 @@ export function useExchangeRate(days = 30) {
             try {
                 setLoading(true);
                 const response = await fetch(DATA_URL);
-                if (!response.ok) throw new Error('Failed to fetch data');
+                if (!response.ok) throw new Error(`Failed to fetch exchange rate data: ${response.status} ${response.statusText}`);
 
                 const data = await response.json();
 
