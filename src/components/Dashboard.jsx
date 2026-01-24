@@ -147,13 +147,37 @@ export function Dashboard() {
                         <p style={{ margin: 0, fontWeight: '600' }}>정보를 가져오지 못했습니다</p>
                     </div>
                 ) : (
-                    <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                        gap: '1.5rem'
-                    }}>
-                        {realEstateListings.map(listing => (
-                            <RealEstateCard key={listing.id} listing={listing} />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3rem' }}>
+                        {Object.entries(realEstateListings.reduce((acc, listing) => {
+                            const group = listing.complexName || '기타';
+                            if (!acc[group]) acc[group] = [];
+                            acc[group].push(listing);
+                            return acc;
+                        }, {})).map(([complexName, listings]) => (
+                            <div key={complexName}>
+                                <h3 style={{
+                                    color: 'var(--text-secondary)',
+                                    fontSize: '1.2rem',
+                                    marginBottom: '1rem',
+                                    paddingBottom: '0.5rem',
+                                    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.5rem'
+                                }}>
+                                    <span style={{ color: '#ffd700' }}>🏢</span> {complexName}
+                                    <span style={{ fontSize: '0.8rem', opacity: 0.6 }}>({listings.length})</span>
+                                </h3>
+                                <div style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                                    gap: '1.5rem'
+                                }}>
+                                    {listings.map(listing => (
+                                        <RealEstateCard key={listing.id} listing={listing} />
+                                    ))}
+                                </div>
+                            </div>
                         ))}
                     </div>
                 )}

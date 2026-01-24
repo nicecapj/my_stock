@@ -75,7 +75,14 @@ export function RealEstateCard({ listing }) {
                 borderTop: '1px solid var(--glass-border)'
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ color: 'var(--text-primary)' }}>{listing.specs}</span>
+                    {/* Show Pyeong as primary info if available */}
+                    <span style={{ color: 'var(--text-primary)', fontWeight: '600' }}>
+                        {listing.pyeong ? listing.pyeong : (listing.specs || '').split(' ')[0]}
+                    </span>
+                    {/* Show original specs (Floor, Direction) */}
+                    <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>
+                        {(listing.specs || '').replace(/(\d+)m²/, '').trim()}
+                    </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <span style={{
