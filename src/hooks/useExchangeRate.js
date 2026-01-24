@@ -1,16 +1,14 @@
 import { useState, useEffect } from 'react';
 
-const DATA_URL = `${import.meta.env.BASE_URL}data/exchange_rate.json`;
+const DATA_URL = 'data/exchange_rate.json';
 
 export function useExchangeRate(days = 30) {
-    const [rate, setRate] = useState(null);
-    const [history, setHistory] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
+    // ...
     useEffect(() => {
         const fetchData = async () => {
             try {
+                console.log(`Fetching exchange rate from: ${DATA_URL}`);
+                // ...
                 setLoading(true);
                 const response = await fetch(DATA_URL);
                 if (!response.ok) throw new Error(`Failed to fetch exchange rate data: ${response.status} ${response.statusText}`);

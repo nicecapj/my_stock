@@ -1,38 +1,14 @@
 import { useState, useEffect } from 'react';
 
-const DATA_URL = `${import.meta.env.BASE_URL}data/real_estate.json`;
+const DATA_URL = 'data/real_estate.json'; // Relative path
 
 export function useRealEstateData() {
-    const [listings, setListings] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    const parsePrice = (priceStr) => {
-        if (!priceStr) return 0;
-        // "18억" -> 1800000000
-        // "17억 5,000" -> 1750000000
-        try {
-            let price = 0;
-            const cleanStr = priceStr.replace(/,/g, '');
-            const parts = cleanStr.split('억');
-            if (parts[0]) {
-                price += parseInt(parts[0].trim()) * 100000000;
-            }
-            if (parts[1]) {
-                const remainder = parseInt(parts[1].trim());
-                if (!isNaN(remainder)) {
-                    price += remainder * 10000;
-                }
-            }
-            return price;
-        } catch (e) {
-            return 0;
-        }
-    };
-
+    // ...
     useEffect(() => {
         const fetchData = async () => {
             try {
+                console.log(`Fetching real estate data from: ${DATA_URL}`);
+                // ...
                 // Fetch from static JSON file
                 const response = await fetch(DATA_URL);
                 if (!response.ok) {
