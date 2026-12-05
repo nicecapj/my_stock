@@ -21,6 +21,7 @@ export function StockChart({ data, color, currency = 'USD' }) {
                             <stop offset="95%" stopColor={color} stopOpacity={0} />
                         </linearGradient>
                     </defs>
+                    <YAxis hide domain={['dataMin', 'dataMax']} />
                     <Tooltip
                         contentStyle={{
                             backgroundColor: 'var(--bg-secondary)',

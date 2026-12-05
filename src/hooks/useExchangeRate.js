@@ -1,16 +1,19 @@
 import { useState, useEffect } from 'react';
+import { REFRESH_MS } from './refresh';
 
 const DATA_URL = './data/exchange_rate.json';
 
 export function useExchangeRate(days = 30) {
-    // ...
+    const [rate, setRate] = useState(null);
+    const [history, setHistory] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
     useEffect(() => {
         const fetchData = async () => {
             try {
-                console.log(`Fetching exchange rate from: ${DATA_URL}`);
-                // ...
                 setLoading(true);
-                const response = await fetch(DATA_URL);
+                const response = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: 'no-store' });
                 if (!response.ok) throw new Error(`Failed to fetch exchange rate data: ${response.status} ${response.statusText}`);
 
                 const data = await response.json();
@@ -34,6 +37,8 @@ export function useExchangeRate(days = 30) {
         };
 
         fetchData();
+        const id = setInterval(fetchData, REFRESH_MS);
+        return () => clearInterval(id);
     }, [days]); // Re-fetch if days change (though file is same, logic remains consistent)
 
     return { rate, history, loading, error };
