@@ -40,9 +40,9 @@ chmod +x run_pm2_server.sh
 ./run_pm2_server.sh
 ```
 
-필요 시 환경변수로 포트와 수집 주기(분)를 조정할 수 있습니다:
+필요 시 환경변수로 바인드 주소·포트와 수집 주기(분)를 조정할 수 있습니다(기본값 `HOST=127.0.0.1`, 외부 직접 노출 VM은 `HOST=0.0.0.0`):
 ```bash
-PORT=3000 STOCK_INTERVAL_MIN=10 EXCHANGE_INTERVAL_MIN=30 REAL_ESTATE_INTERVAL_MIN=360 pm2 start server.js --name my-stock-app
+HOST=0.0.0.0 PORT=3000 STOCK_INTERVAL_MIN=10 EXCHANGE_INTERVAL_MIN=30 REAL_ESTATE_INTERVAL_MIN=360 pm2 start server.js --name my-stock-app
 ```
 
 ### 6. Verify

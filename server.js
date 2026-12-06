@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -13,6 +12,8 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
+app.disable('x-powered-by');
+const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT) || 3000;
 
 const MINUTE = 60 * 1000;
@@ -63,15 +64,34 @@ function startScheduler() {
     })();
 }
 
-app.use(cors());
+app.use((req, res, next) => {
+    const xfProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (xfProto === 'https') {
+        res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    } else if (xfProto === 'http' && req.headers.host) {
+        const host = String(req.headers.host).replace(/[\r\n]/g, '');
+        const safeUrl = req.originalUrl.startsWith('/') ? req.originalUrl : '/';
+        res.redirect(301, `https://${host}${safeUrl}`);
+        return;
+    }
+    next();
+});
+app.get('/robots.txt', (req, res) => {
+    res.type('text/plain; charset=utf-8').send('User-agent: *\nDisallow: /\n');
+});
 // 최신 수집 데이터는 dist 빌드본보다 우선해서 public/data 에서 직접 제공
 app.use('/data', express.static(DATA_DIR, { cacheControl: false, etag: true }));
 app.get('/api/status', (req, res) => res.json(status));
 app.use(express.static(path.join(__dirname, 'dist')));
 app.get(/.*/, (req, res) => res.sendFile(path.join(__dirname, 'dist', 'index.html')));
 
-const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+    console.log(`Server running on http://${HOST}:${PORT}`);
     startScheduler();
 });
 
