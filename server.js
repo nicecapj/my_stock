@@ -1,14 +1,19 @@
-/* global process */
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { DATA_DIR, collectStocks, collectExchangeRate, collectRealEstate } from './scripts/collectors.js';
+import {
+    DATA_DIR,
+    collectStocks,
+    collectExchangeRate,
+    collectRealEstate,
+    closeActiveBrowsers,
+} from './scripts/collectors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 const MINUTE = 60 * 1000;
 // 갱신 주기: 환경변수(분)로 덮어쓸 수 있음
@@ -22,8 +27,11 @@ const JOBS = [
 ];
 
 const status = {};
+const timers = [];
+let shuttingDown = false;
 
 async function runJob(job) {
+    if (shuttingDown) return;
     const s = status[job.name] ||= { running: false, lastSuccess: null, lastError: null };
     if (s.running) return; // 이전 수집이 아직 진행 중이면 건너뜀
     s.running = true;
@@ -44,11 +52,14 @@ async function runJob(job) {
 function startScheduler() {
     for (const job of JOBS) {
         console.log(`[Scheduler] ${job.name}: every ${job.intervalMs / MINUTE} min`);
-        setInterval(() => runJob(job), job.intervalMs);
+        timers.push(setInterval(() => runJob(job), job.intervalMs));
     }
     // 서버 시작 시 1회 갱신. 가벼운 것부터, Puppeteer를 쓰는 부동산은 마지막에 순차 실행
     (async () => {
-        for (const job of JOBS) await runJob(job);
+        for (const job of JOBS) {
+            if (shuttingDown) break;
+            await runJob(job);
+        }
     })();
 }
 
@@ -59,7 +70,24 @@ app.get('/api/status', (req, res) => res.json(status));
 app.use(express.static(path.join(__dirname, 'dist')));
 app.get(/.*/, (req, res) => res.sendFile(path.join(__dirname, 'dist', 'index.html')));
 
-app.listen(PORT, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
     startScheduler();
 });
+
+async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Server] Received ${signal}, shutting down...`);
+    for (const timer of timers) clearInterval(timer);
+    timers.length = 0;
+
+    await Promise.all([
+        new Promise(resolve => server.close(() => resolve())),
+        closeActiveBrowsers(),
+    ]);
+    process.exit(0);
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

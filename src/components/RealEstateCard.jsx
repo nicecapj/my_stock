@@ -1,9 +1,30 @@
 import React from 'react';
 
+const SOURCE_LABELS = {
+    Naver: '네이버',
+    Hogangnono: '호갱노노',
+};
+
 export function RealEstateCard({ listing }) {
-    // Determine color based on price range or random for visual interest
-    // For now, using a gold/yellow accent for Real Estate to distinguish from Stocks
     const accentColor = '#ffd700';
+    const sourceLabel = SOURCE_LABELS[listing.source] || listing.source;
+
+    const titleElement = (
+        <h3 style={{
+            margin: 0,
+            fontSize: '1.25rem',
+            fontWeight: '700',
+            color: 'var(--text-primary)',
+            lineHeight: '1.4',
+            cursor: listing.link ? 'pointer' : 'default',
+            transition: 'color 0.2s'
+        }}
+            onMouseEnter={listing.link ? (e) => { e.currentTarget.style.color = accentColor; } : undefined}
+            onMouseLeave={listing.link ? (e) => { e.currentTarget.style.color = 'var(--text-primary)'; } : undefined}
+        >
+            {listing.name}{listing.link ? ' 🔗' : ''}
+        </h3>
+    );
 
     return (
         <div className="glass-panel" style={{
@@ -18,37 +39,29 @@ export function RealEstateCard({ listing }) {
             overflow: 'hidden'
         }}>
             {/* Header: Name and Date */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <a
-                    href={listing.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ textDecoration: 'none' }}
-                >
-                    <h3 style={{
-                        margin: 0,
-                        fontSize: '1.25rem',
-                        fontWeight: '700',
-                        color: 'var(--text-primary)',
-                        lineHeight: '1.4',
-                        cursor: 'pointer',
-                        transition: 'color 0.2s'
-                    }}
-                        onMouseEnter={(e) => e.target.style.color = accentColor}
-                        onMouseLeave={(e) => e.target.style.color = 'var(--text-primary)'}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                {listing.link ? (
+                    <a
+                        href={listing.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ textDecoration: 'none' }}
                     >
-                        {listing.name} 🔗
-                    </h3>
-                </a>
-                <span style={{
-                    fontSize: '0.75rem',
-                    color: 'var(--text-secondary)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                    padding: '4px 8px',
-                    borderRadius: '12px'
-                }}>
-                    {listing.date}
-                </span>
+                        {titleElement}
+                    </a>
+                ) : titleElement}
+                {listing.date && (
+                    <span style={{
+                        fontSize: '0.75rem',
+                        color: 'var(--text-secondary)',
+                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        padding: '4px 8px',
+                        borderRadius: '12px',
+                        whiteSpace: 'nowrap'
+                    }}>
+                        {listing.date}
+                    </span>
+                )}
             </div>
 
             {/* Price */}
@@ -67,22 +80,22 @@ export function RealEstateCard({ listing }) {
             <div style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.25rem',
+                gap: '0.4rem',
                 fontSize: '0.875rem',
                 color: 'var(--text-secondary)',
                 marginTop: 'auto',
                 paddingTop: '1rem',
                 borderTop: '1px solid var(--glass-border)'
             }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    {/* Show Pyeong as primary info if available */}
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                     <span style={{ color: 'var(--text-primary)', fontWeight: '600' }}>
-                        {listing.pyeong ? listing.pyeong : (listing.specs || '').split(' ')[0]}
+                        {listing.pyeong || (listing.specs || '').split(' ')[0]}
                     </span>
-                    {/* Show original specs (Floor, Direction) */}
-                    <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>
-                        {(listing.specs || '').replace(/(\d+)m²/, '').trim()}
-                    </span>
+                    {listing.specDetail && (
+                        <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>
+                            {listing.specDetail}
+                        </span>
+                    )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <span style={{
@@ -95,6 +108,18 @@ export function RealEstateCard({ listing }) {
                     }}>
                         {listing.type}
                     </span>
+                    {sourceLabel && (
+                        <span style={{
+                            color: 'var(--text-secondary)',
+                            border: '1px solid var(--glass-border)',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            fontSize: '0.7rem',
+                            fontWeight: '500'
+                        }}>
+                            {sourceLabel}
+                        </span>
+                    )}
                 </div>
             </div>
 

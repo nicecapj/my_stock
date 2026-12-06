@@ -8,14 +8,27 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = path.join(__dirname, '..', 'public', 'data');
+const WATCHLIST_PATH = path.join(__dirname, '..', 'config', 'watchlist.json');
+
+function loadWatchlist() {
+    return JSON.parse(fs.readFileSync(WATCHLIST_PATH, 'utf8'));
+}
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+function readJsonSafe(fileName, fallback) {
+    try {
+        return JSON.parse(fs.readFileSync(path.join(DATA_DIR, fileName), 'utf8'));
+    } catch {
+        return fallback;
+    }
+}
 
 function writeJson(fileName, data) {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     // 임시 파일에 쓴 뒤 rename: 읽는 쪽이 반쯤 쓰인 파일을 받지 않도록
     const target = path.join(DATA_DIR, fileName);
-    const tmp = `${target}.tmp`;
+    const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
     fs.renameSync(tmp, target);
 }
@@ -23,17 +36,36 @@ function writeJson(fileName, data) {
 // ============================================================
 // 주식 (Yahoo Finance chart API)
 // ============================================================
-const STOCKS = [
-    { symbol: 'SPY', yahoo: 'SPY', name: 'S&P 500 ETF', category: 'US' },
-    { symbol: 'SCHD', yahoo: 'SCHD', name: 'Schwab US Div. ETF', category: 'US' },
-    { symbol: 'AAPL', yahoo: 'AAPL', name: 'Apple Inc.', category: 'US' },
-    { symbol: 'TSLA', yahoo: 'TSLA', name: 'Tesla, Inc.', category: 'US' },
-    { symbol: '036570', yahoo: '036570.KS', name: 'NCSoft Corp', category: 'KR' },
-];
+function resolvePrevClose(daily) {
+    const metaPrev = daily.meta?.regularMarketPreviousClose ?? daily.meta?.previousClose;
+    if (typeof metaPrev === 'number' && Number.isFinite(metaPrev)) {
+        return metaPrev;
+    }
+
+    const points = daily.points || [];
+    if (points.length >= 2) {
+        const marketTimeMs = daily.meta?.regularMarketTime ? daily.meta.regularMarketTime * 1000 : null;
+        const lastPoint = points.at(-1);
+        if (marketTimeMs && lastPoint) {
+            const tz = daily.meta?.exchangeTimezoneName || 'UTC';
+            const fmt = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: tz });
+            // 마지막 일봉이 오늘(최근 거래일) 봉이면 직전 봉 종가, 아니면 마지막 일봉 자체가 전일 종가
+            return fmt(lastPoint.time) === fmt(marketTimeMs)
+                ? points.at(-2).price
+                : lastPoint.price;
+        }
+        return points.at(-2).price;
+    }
+
+    return daily.meta?.chartPreviousClose ?? points.at(-1)?.price ?? 0;
+}
 
 async function fetchYahooChart(symbol, range, interval) {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`;
-    const res = await fetch(url, { headers: { 'User-Agent': UA } });
+    const res = await fetch(url, {
+        headers: { 'User-Agent': UA },
+        signal: AbortSignal.timeout(15000),
+    });
     if (!res.ok) throw new Error(`Yahoo ${symbol} ${range}: HTTP ${res.status}`);
     const json = await res.json();
     const result = json?.chart?.result?.[0];
@@ -52,8 +84,7 @@ async function fetchStock(stock) {
     ]);
 
     const price = daily.meta.regularMarketPrice ?? daily.points.at(-1)?.price;
-    // 일봉의 마지막 봉 = 최근(또는 진행 중) 거래일, 그 직전 봉 종가 = 전일 종가
-    const prevClose = daily.points.length >= 2 ? daily.points.at(-2).price : daily.meta.chartPreviousClose;
+    const prevClose = resolvePrevClose(daily);
     const change = price - prevClose;
 
     return {
@@ -75,18 +106,16 @@ async function fetchStock(stock) {
 
 export async function collectStocks() {
     console.log('[Stocks] Fetching...');
-    const results = await Promise.allSettled(STOCKS.map(fetchStock));
+    const { stocks: watchlistStocks = [] } = loadWatchlist();
+    const results = await Promise.allSettled(watchlistStocks.map(fetchStock));
 
     // 일부 종목만 실패하면 직전 파일의 값을 유지
-    let previous = [];
-    try {
-        previous = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'stocks.json'), 'utf8')).stocks || [];
-    } catch { /* 첫 실행 */ }
+    const previous = readJsonSafe('stocks.json', {}).stocks || [];
 
     const stocks = results.map((r, i) => {
         if (r.status === 'fulfilled') return r.value;
-        console.error(`[Stocks] ${STOCKS[i].symbol} failed: ${r.reason?.message}`);
-        return previous.find(p => p.symbol === STOCKS[i].symbol) || null;
+        console.error(`[Stocks] ${watchlistStocks[i].symbol} failed: ${r.reason?.message}`);
+        return previous.find(p => p.symbol === watchlistStocks[i].symbol) || null;
     }).filter(Boolean);
 
     if (stocks.length === 0) throw new Error('all stock fetches failed');
@@ -116,81 +145,106 @@ async function scrapeExchangeRate(browser) {
     }
 }
 
-async function fetchExchangeHistory() {
-    try {
-        const response = await fetch('https://api.coingecko.com/api/v3/coins/tether/market_chart?vs_currency=krw&days=30&interval=daily');
-        if (!response.ok) throw new Error(`CoinGecko HTTP ${response.status}`);
-        const data = await response.json();
-        return (data?.prices || []).map(([timestamp, price]) => ({
-            date: new Date(timestamp).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }),
-            value: price
-        }));
-    } catch (e) {
-        console.error('[Exchange] History fetch error:', e.message);
-        return [];
-    }
+function formatFxDate(timestamp, includeYear = false) {
+    const options = includeYear
+        ? { year: '2-digit', month: 'numeric', day: 'numeric' }
+        : { month: 'numeric', day: 'numeric' };
+    return new Date(timestamp).toLocaleDateString('ko-KR', options);
+}
+
+function toFxHistory(points, includeYear = false) {
+    return points.map(p => ({
+        time: p.time,
+        date: formatFxDate(p.time, includeYear),
+        value: p.price,
+    }));
 }
 
 export async function collectExchangeRate() {
     console.log('[Exchange] Fetching...');
+    const previous = readJsonSafe('exchange_rate.json', {});
     let rate = null;
-    // 1순위: Yahoo (가볍고 브라우저 불필요), 실패 시 Google Finance 스크래핑
-    try {
-        const { meta } = await fetchYahooChart('KRW=X', '1d', '5m');
-        rate = meta.regularMarketPrice ?? null;
-    } catch (e) {
-        console.error('[Exchange] Yahoo error:', e.message);
+    const historyByRange = { ...(previous.historyByRange || {}) };
+
+    // Yahoo Finance KRW=X로 현재 환율과 1주/1달/1년/5년 히스토리를 일관되게 수집
+    const [intradayRes, dailyRes, weeklyRes] = await Promise.allSettled([
+        fetchYahooChart('KRW=X', '5d', '1h'),
+        fetchYahooChart('KRW=X', '1y', '1d'),
+        fetchYahooChart('KRW=X', '5y', '1wk'),
+    ]);
+
+    if (dailyRes.status === 'fulfilled') {
+        const { meta, points } = dailyRes.value;
+        rate = meta.regularMarketPrice ?? points.at(-1)?.price ?? null;
+        if (points.length > 0) {
+            historyByRange['1M'] = toFxHistory(points.slice(-22));
+            historyByRange['1Y'] = toFxHistory(points, true);
+        }
+    } else {
+        console.error('[Exchange] Yahoo 1y error:', dailyRes.reason?.message);
     }
+
+    if (intradayRes.status === 'fulfilled' && intradayRes.value.points.length > 0) {
+        if (!rate) {
+            rate = intradayRes.value.meta.regularMarketPrice ?? intradayRes.value.points.at(-1)?.price ?? null;
+        }
+        historyByRange['1W'] = toFxHistory(intradayRes.value.points);
+    } else if (dailyRes.status === 'fulfilled' && dailyRes.value.points.length > 0) {
+        historyByRange['1W'] = toFxHistory(dailyRes.value.points.slice(-7));
+    } else if (intradayRes.status === 'rejected') {
+        console.error('[Exchange] Yahoo 5d error:', intradayRes.reason?.message);
+    }
+
+    if (weeklyRes.status === 'fulfilled' && weeklyRes.value.points.length > 0) {
+        historyByRange['5Y'] = toFxHistory(weeklyRes.value.points, true);
+    } else if (weeklyRes.status === 'rejected') {
+        console.error('[Exchange] Yahoo 5y error:', weeklyRes.reason?.message);
+    }
+
     if (!rate) {
         const browser = await launchBrowser();
         try { rate = await scrapeExchangeRate(browser); } finally { await browser.close(); }
     }
-    const history = await fetchExchangeHistory();
+
+    // 현재 환율 수집 실패 시 직전 정상 값을 유지 (null로 덮어쓰지 않음)
+    if (!rate && previous.rate) {
+        rate = previous.rate;
+    }
+
+    const history = historyByRange['1M'] || previous.history || [];
     if (!rate && history.length === 0) throw new Error('exchange rate unavailable');
 
-    writeJson('exchange_rate.json', { rate, history, lastUpdated: new Date().toISOString() });
+    writeJson('exchange_rate.json', {
+        rate,
+        history,
+        historyByRange,
+        lastUpdated: new Date().toISOString(),
+    });
     console.log(`[Exchange] Saved rate ${rate}.`);
 }
 
 // ============================================================
 // 부동산 (네이버 부동산 + 호갱노노, Puppeteer)
 // ============================================================
-const COMPLEXES = [
-    {
-        name: 'e편한세상서울대입구',
-        naverUrl: 'https://new.land.naver.com/complexes/114809?ms=37.478342,126.943897,19&a=APT:PRE&b=A1&e=RETAIL&g=180000&h=132&i=165&j=50&ad=true',
-        hogangUrl: 'https://hogangnono.com/apt/aYXac/item-catalog'
-    },
-    {
-        name: '봉천동 금강아미움',
-        naverUrl: 'https://new.land.naver.com/complexes/101612?ms=37.481867,126.940652,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&g=180000&h=132&i=165&j=50&ad=true',
-        hogangUrl: 'https://hogangnono.com/apt/1wQda/0?dongId=234271'
-    },
-    {
-        name: '봉천동 서울대입구아이원',
-        naverUrl: 'https://new.land.naver.com/complexes/19370?ms=37.478721,126.945536,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true',
-        hogangUrl: 'https://hogangnono.com/apt/1wwbc/0'
-    },
-    {
-        name: '봉천동 현대성우',
-        naverUrl: 'https://new.land.naver.com/complexes/1056?ms=37.483701,126.937257,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true',
-        hogangUrl: 'https://hogangnono.com/apt/1yy5e/0'
-    },
-    {
-        name: '봉천동 대우디오슈페리움1단지',
-        naverUrl: 'https://new.land.naver.com/complexes/22363?ms=37.479851,126.952937,17&a=OPST:OBYG:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true',
-        hogangUrl: 'https://hogangnono.com/apt/1vVaf/0'
-    }
-];
+const activeBrowsers = new Set();
 
-function launchBrowser() {
-    return puppeteer.launch({
+async function launchBrowser() {
+    const browser = await puppeteer.launch({
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled', '--window-size=1920,1080']
     });
+    activeBrowsers.add(browser);
+    browser.on('disconnected', () => activeBrowsers.delete(browser));
+    return browser;
 }
 
-async function scrapeNaver(page, url) {
+export async function closeActiveBrowsers() {
+    const closing = [...activeBrowsers].map(b => b.close().catch(() => {}));
+    await Promise.all(closing);
+    activeBrowsers.clear();
+}
+
+async function scrapeNaver(page, url, complexName) {
     if (!url || url.includes('CHANGE_ME')) return [];
     let rawData = null;
 
@@ -225,17 +279,28 @@ async function scrapeNaver(page, url) {
 
     page.off('response', responseHandler);
 
-    return (rawData || []).map(item => ({
-        name: ((item.articleName || item.name || "Unknown") + (item.buildingName ? (" " + item.buildingName) : "")).trim(),
-        price: item.dealOrWarrantPrc || item.price,
-        type: item.realEstateTypeName || "매매",
-        specs: `${item.areaName || ''} ${item.floorInfo || ''} ${item.direction || ''}`.trim(),
-        link: item.articleNo ? `https://m.land.naver.com/article/info/${item.articleNo}` : null,
-        floor: item.floorInfo,
-        area: item.area1,
-        dong: item.buildingName,
-        source: 'Naver'
-    }));
+    return (rawData || []).map(item => {
+        const supplyArea = Number(item.area1) || null;
+        const exclusiveArea = Number(item.area2) || null;
+        const dong = item.buildingName || '';
+        const baseName = complexName || item.articleName || item.name || 'Unknown';
+        return {
+            name: (baseName + (dong ? ` ${dong}` : '')).trim(),
+            complexName: baseName,
+            price: item.dealOrWarrantPrc || item.price,
+            type: item.tradeTypeName || '매매',
+            propertyType: item.realEstateTypeName || '',
+            specs: `${item.areaName || ''} ${item.floorInfo || ''} ${item.direction || ''}`.trim(),
+            link: item.articleNo ? `https://m.land.naver.com/article/info/${item.articleNo}` : null,
+            floor: item.floorInfo || '',
+            direction: item.direction || '',
+            area: supplyArea,
+            supplyArea,
+            exclusiveArea,
+            dong,
+            source: 'Naver'
+        };
+    });
 }
 
 async function scrapeHogangnono(page, url, complexName) {
@@ -263,18 +328,26 @@ async function scrapeHogangnono(page, url, complexName) {
                     else if (specLine.includes('중층')) floor = '중층';
                     else if (specLine.includes('고층')) floor = '고층';
                     else {
-                        const fm = specLine.match(/(\d+)(층|)/);
+                        const fm = specLine.match(/(\d+)층/);
                         if (fm) floor = fm[0];
                     }
-                    const areaMatch = specLine.match(/(\d+)m²/);
+                    const slashAreaMatch = specLine.match(/(\d+)[A-Za-z0-9]*\s*\/\s*(\d+)\s*m²/);
+                    const areaMatch = specLine.match(/(\d+)\s*m²/);
+                    const supplyArea = slashAreaMatch ? parseInt(slashAreaMatch[1], 10) : null;
+                    const exclusiveArea = slashAreaMatch
+                        ? parseInt(slashAreaMatch[2], 10)
+                        : (areaMatch ? parseInt(areaMatch[1], 10) : null);
                     results.push({
                         name: (cName + " " + (dongMatch ? dongMatch[0] : '')).trim(),
+                        complexName: cName,
                         price: priceMatch[2],
                         type: priceMatch[1],
                         specs: specLine,
                         link: window.location.href,
                         floor: floor,
-                        area: areaMatch ? parseInt(areaMatch[1], 10) : 0,
+                        area: supplyArea || exclusiveArea || 0,
+                        supplyArea,
+                        exclusiveArea,
                         dong: dongMatch ? dongMatch[0] : '',
                         source: 'Hogangnono'
                     });
@@ -287,28 +360,49 @@ async function scrapeHogangnono(page, url, complexName) {
 
 export async function collectRealEstate() {
     console.log('[RealEstate] Fetching...');
+    const { complexes = [] } = loadWatchlist();
+    const previousRaw = readJsonSafe('real_estate.json', null);
+    const previousList = Array.isArray(previousRaw) ? previousRaw : (previousRaw?.listings || []);
+
     const browser = await launchBrowser();
     const all = [];
+    let scrapedCount = 0;
     try {
         // 메모리 절약을 위해 단지별 순차 처리
-        for (const complex of COMPLEXES) {
+        for (const complex of complexes) {
+            let pageNaver;
+            let pageHogang;
             try {
-                const pageNaver = await browser.newPage();
-                const pageHogang = await browser.newPage();
+                pageNaver = await browser.newPage();
+                pageHogang = await browser.newPage();
                 await pageNaver.setUserAgent(UA);
                 await pageHogang.setUserAgent(UA);
 
                 console.log(`[RealEstate] Processing ${complex.name}...`);
                 const [naverData, hogangData] = await Promise.all([
-                    scrapeNaver(pageNaver, complex.naverUrl).catch(e => { console.error(e); return []; }),
+                    scrapeNaver(pageNaver, complex.naverUrl, complex.name).catch(e => { console.error(e); return []; }),
                     scrapeHogangnono(pageHogang, complex.hogangUrl, complex.name).catch(e => { console.error(e); return []; })
                 ]);
 
-                await pageNaver.close();
-                await pageHogang.close();
-                all.push(...naverData, ...hogangData);
+                const combined = [...naverData, ...hogangData];
+                if (combined.length > 0) {
+                    scrapedCount += combined.length;
+                    all.push(...combined);
+                } else {
+                    // 특정 단지만 차단/실패한 경우 직전 데이터를 유지
+                    const prevForComplex = previousList.filter(item =>
+                        (item.complexName || item.name?.replace(/\s\d+동$/, '').trim()) === complex.name
+                    );
+                    if (prevForComplex.length > 0) {
+                        console.warn(`[RealEstate] ${complex.name} empty, keeping ${prevForComplex.length} previous listings.`);
+                        all.push(...prevForComplex);
+                    }
+                }
             } catch (e) {
                 console.error(`[RealEstate] Error processing ${complex.name}:`, e);
+            } finally {
+                if (pageNaver) await pageNaver.close().catch(() => {});
+                if (pageHogang) await pageHogang.close().catch(() => {});
             }
         }
     } finally {
@@ -316,7 +410,10 @@ export async function collectRealEstate() {
     }
 
     // 전부 실패(차단 등)했을 때 기존 데이터를 빈 배열로 덮어쓰지 않음
-    if (all.length === 0) throw new Error('no listings scraped, keeping previous file');
-    writeJson('real_estate.json', all);
+    if (scrapedCount === 0) throw new Error('no listings scraped, keeping previous file');
+    writeJson('real_estate.json', {
+        listings: all,
+        lastUpdated: new Date().toISOString(),
+    });
     console.log(`[RealEstate] Saved ${all.length} listings.`);
 }

@@ -6,6 +6,7 @@ const DATA_URL = './data/stocks.json';
 export function useStockData() {
     const [stocks, setStocks] = useState([]);
     const [lastUpdated, setLastUpdated] = useState(null);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     useEffect(() => {
@@ -20,6 +21,8 @@ export function useStockData() {
             } catch (err) {
                 console.error('Error fetching stock data:', err);
                 setError(err);
+            } finally {
+                setLoading(false);
             }
         };
 
@@ -28,5 +31,5 @@ export function useStockData() {
         return () => clearInterval(id);
     }, []);
 
-    return { stocks, lastUpdated, error };
+    return { stocks, lastUpdated, loading, error };
 }

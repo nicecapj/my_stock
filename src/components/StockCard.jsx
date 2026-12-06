@@ -3,7 +3,10 @@ import { StockChart } from './StockChart';
 
 export function StockCard({ stock }) {
     const [range, setRange] = useState('1W');
-    const isPositive = stock.change >= 0;
+    const price = Number.isFinite(stock.price) ? stock.price : 0;
+    const change = Number.isFinite(stock.change) ? stock.change : 0;
+    const changePercent = Number.isFinite(stock.changePercent) ? stock.changePercent : 0;
+    const isPositive = change >= 0;
     // Use hex codes directly to avoid issues with SVG IDs in charts
     const changeColor = isPositive ? '#00e676' : '#ff1744';
     const changeSign = isPositive ? '+' : '';
@@ -71,7 +74,7 @@ export function StockCard({ stock }) {
                     fontWeight: '600',
                     fontSize: '0.875rem'
                 }}>
-                    {changeSign}{stock.changePercent.toFixed(2)}%
+                    {changeSign}{changePercent.toFixed(2)}%
                 </div>
             </div>
 
@@ -81,14 +84,14 @@ export function StockCard({ stock }) {
                     fontWeight: '700',
                     letterSpacing: '-0.02em'
                 }}>
-                    {formatPrice(stock.price)}
+                    {formatPrice(price)}
                 </span>
                 <span style={{
                     marginLeft: '0.5rem',
                     fontSize: '0.875rem',
                     color: changeColor
                 }}>
-                    {changeSign}{formatChange(stock.change)}
+                    {changeSign}{formatChange(change)}
                 </span>
             </div>
 
@@ -116,7 +119,7 @@ export function StockCard({ stock }) {
             </div>
 
             {/* Chart */}
-            <StockChart data={chartData} color={changeColor} currency={stock.currency} />
+            <StockChart data={chartData} color={changeColor} currency={stock.currency} range={range} />
         </div>
     );
 }

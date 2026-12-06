@@ -1,56 +1,60 @@
-# Deployment Guide (Google Cloud / VM)
+# Deployment Guide
 
-Since we added a real backend (Node.js + Puppeteer) to crawl real-estate data, this application is no longer just a static site. It must be run as a Node.js server.
+이 프로젝트는 두 가지 방식으로 배포할 수 있습니다.
 
-**GitHub Pages will no longer work** for the real-estate features because it cannot run the backend crawler.
+1. **상시 Node.js 서버 (VM / GCP + PM2)** — `server.js`가 정적 프론트엔드 서빙과 주기적 데이터 수집(주가 10분 / 환율 30분 / 부동산 6시간)을 함께 수행합니다.
+2. **GitHub Actions + GitHub Pages (정적 배포)** — `.github/workflows/update_data.yml`이 6시간마다 `npm run scrape`로 `public/data/*.json`을 갱신하고 `dist`를 빌드해 GitHub Pages에 자동 배포합니다.
 
-## Deployment Steps on Google Cloud (Ubuntu/Debian)
+---
+
+## Option 1: Google Cloud / Linux VM (PM2)
 
 ### 1. Update Code
-Pull the latest code from the repository:
 ```bash
 git pull origin main
 ```
 
 ### 2. Install Dependencies
-Install Node.js packages. This is critical for Puppeteer.
 ```bash
-npm install
+npm ci
 ```
 
 ### 3. Build Frontend
-Build the React application. This creates the `dist` folder which the backend will serve.
 ```bash
 npm run build
 ```
 
 ### 4. Install System Dependencies (Linux Only)
-Puppeteer (Chrome) runs on the server and requires specific system libraries to work on Linux. Run the helper script:
+Puppeteer(Chrome) 실행에 필요한 시스템 라이브러리를 설치합니다 (Ubuntu 24.04+ `libasound2t64` 자동 대응):
 ```bash
 chmod +x install_puppeteer_deps.sh
 ./install_puppeteer_deps.sh
 ```
-*Note: You may need to use `sudo` if prompted.*
 
 ### 5. Run the Application
-Use `server.js` as the entry point. Do NOT use `serve -s dist`.
+`serve -s dist` 대신 `server.js`를 실행해야 백엔드 스케줄러(`/data`, `/api/status`)가 함께 동작합니다.
 
-**Using PM2 (Recommended):**
-First, delete any old process if exists:
 ```bash
-pm2 delete app
+pm2 delete my-stock-app 2>/dev/null || true
+chmod +x run_pm2_server.sh
+./run_pm2_server.sh
 ```
 
-Start the new server:
+필요 시 환경변수로 포트와 수집 주기(분)를 조정할 수 있습니다:
 ```bash
-pm2 start server.js --name app
+PORT=3000 STOCK_INTERVAL_MIN=10 EXCHANGE_INTERVAL_MIN=30 REAL_ESTATE_INTERVAL_MIN=360 pm2 start server.js --name my-stock-app
 ```
 
 ### 6. Verify
-Check logs to ensure the server started and Puppeteer launched correctly:
 ```bash
-pm2 logs app
+pm2 logs my-stock-app
+curl http://localhost:3000/api/status
 ```
 
-The server runs on port 3000 by default. Ensure your Google Cloud Firewall allows traffic on this port (or sets up a reverse proxy like Nginx).
+---
+
+## Option 2: GitHub Pages (Static + Actions)
+
+- `.github/workflows/update_data.yml`이 6시간 주기(`cron: '0 */6 * * *'`) 및 수동 트리거(`workflow_dispatch`)로 데이터를 수집해 `public/data/*.json`을 커밋하고 `gh-pages` 브랜치로 배포합니다.
+- 저장소 Settings → Pages에서 `gh-pages` 브랜치를 소스로 지정하면 별도 서버 없이 운영할 수 있습니다.
 

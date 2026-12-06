@@ -1,33 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { REFRESH_MS } from './refresh';
 
 const DATA_URL = './data/exchange_rate.json';
 
-export function useExchangeRate(days = 30) {
-    const [rate, setRate] = useState(null);
-    const [history, setHistory] = useState([]);
+const DAYS_TO_RANGE_KEY = {
+    7: '1W',
+    30: '1M',
+    365: '1Y',
+    1825: '5Y',
+};
+
+export function useExchangeRate(rangeOrDays = '1M') {
+    const [rawData, setRawData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                setLoading(true);
                 const response = await fetch(`${DATA_URL}?t=${Date.now()}`, { cache: 'no-store' });
                 if (!response.ok) throw new Error(`Failed to fetch exchange rate data: ${response.status} ${response.statusText}`);
 
                 const data = await response.json();
-
-                if (data) {
-                    setRate(data.rate);
-                    // Filter history based on days if needed, but for now just show what's in the file (which is 30 days)
-                    // If the user requests more days later, we might need to store more history
-                    if (data.history) {
-                        // Resizing history based on 'days' prop if the file contains enough data could be added here
-                        // For now, simple pass-through
-                        setHistory(data.history);
-                    }
-                }
+                setRawData(data || null);
+                setError(null);
             } catch (err) {
                 console.error('Error fetching exchange rate:', err);
                 setError(err);
@@ -39,7 +35,33 @@ export function useExchangeRate(days = 30) {
         fetchData();
         const id = setInterval(fetchData, REFRESH_MS);
         return () => clearInterval(id);
-    }, [days]); // Re-fetch if days change (though file is same, logic remains consistent)
+    }, []);
 
-    return { rate, history, loading, error };
+    const { rate, history, lastUpdated } = useMemo(() => {
+        if (!rawData) return { rate: null, history: [], lastUpdated: null };
+
+        const rangeKey = typeof rangeOrDays === 'string'
+            ? rangeOrDays
+            : (DAYS_TO_RANGE_KEY[rangeOrDays] || '1M');
+        const fallbackDays = typeof rangeOrDays === 'number'
+            ? rangeOrDays
+            : ({ '1W': 7, '1M': 30, '1Y': 365, '5Y': 1825 }[rangeKey] || 30);
+
+        const byRange = rawData.historyByRange?.[rangeKey];
+        let selectedHistory = [];
+        if (Array.isArray(byRange) && byRange.length > 0) {
+            selectedHistory = byRange;
+        } else if (Array.isArray(rawData.history)) {
+            // 구버전 exchange_rate.json(30일 배열만 존재) 호환: 요청 기간만큼 슬라이싱
+            selectedHistory = rawData.history.slice(-fallbackDays);
+        }
+
+        return {
+            rate: rawData.rate ?? null,
+            history: selectedHistory,
+            lastUpdated: rawData.lastUpdated || null,
+        };
+    }, [rawData, rangeOrDays]);
+
+    return { rate, history, lastUpdated, loading, error };
 }

@@ -1,0 +1,36 @@
+{
+  "stocks": [
+    { "symbol": "SPY", "yahoo": "SPY", "name": "S&P 500 ETF", "category": "US" },
+    { "symbol": "SCHD", "yahoo": "SCHD", "name": "Schwab US Div. ETF", "category": "US" },
+    { "symbol": "AAPL", "yahoo": "AAPL", "name": "Apple Inc.", "category": "US" },
+    { "symbol": "TSLA", "yahoo": "TSLA", "name": "Tesla, Inc.", "category": "US" },
+    { "symbol": "036570", "yahoo": "036570.KS", "name": "NCSoft Corp", "category": "KR" }
+  ],
+  "complexes": [
+    {
+      "name": "e편한세상서울대입구",
+      "naverUrl": "https://new.land.naver.com/complexes/114809?ms=37.478342,126.943897,19&a=APT:PRE&b=A1&e=RETAIL&g=180000&h=132&i=165&j=50&ad=true",
+      "hogangUrl": "https://hogangnono.com/apt/aYXac/item-catalog"
+    },
+    {
+      "name": "봉천동 금강아미움",
+      "naverUrl": "https://new.land.naver.com/complexes/101612?ms=37.481867,126.940652,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&g=180000&h=132&i=165&j=50&ad=true",
+      "hogangUrl": "https://hogangnono.com/apt/1wQda/0?dongId=234271"
+    },
+    {
+      "name": "봉천동 서울대입구아이원",
+      "naverUrl": "https://new.land.naver.com/complexes/19370?ms=37.478721,126.945536,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true",
+      "hogangUrl": "https://hogangnono.com/apt/1wwbc/0"
+    },
+    {
+      "name": "봉천동 현대성우",
+      "naverUrl": "https://new.land.naver.com/complexes/1056?ms=37.483701,126.937257,17&a=APT:ABYG:JGC:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true",
+      "hogangUrl": "https://hogangnono.com/apt/1yy5e/0"
+    },
+    {
+      "name": "봉천동 대우디오슈페리움1단지",
+      "naverUrl": "https://new.land.naver.com/complexes/22363?ms=37.479851,126.952937,17&a=OPST:OBYG:PRE&b=A1&e=RETAIL&f=70000&g=90000&h=66&i=99&j=10&ad=true",
+      "hogangUrl": "https://hogangnono.com/apt/1vVaf/0"
+    }
+  ]
+}

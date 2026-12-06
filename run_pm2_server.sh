@@ -1,1 +1,2 @@
-pm2 start "serve -s dist -l 3000" --name my-stock-app
+#!/bin/bash
+pm2 start server.js --name my-stock-app
